@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>정책결정을 위한 AI 시뮬레이터</title>
+<style>
+  :root {
+    --bg: #f8fafc; --card: #ffffff; --primary: #2563eb; --danger: #dc2626; --success: #16a34a; --warning: #f59e0b; --dark: #0f172a; --disabled: #94a3b8;
+  }
+  body { font-family: 'Malgun Gothic', sans-serif; background: var(--bg); margin: 0; padding: 20px; color: #1e293b; }
+  
+  .layout { max-width: 1600px; margin: 0 auto; display: grid; grid-template-columns: 280px 1fr 340px; gap: 20px; align-items: start; }
+  
+  .panel { background: var(--card); padding: 18px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+  .panel-title { font-size: 15px; font-weight: bold; color: var(--dark); margin-top: 0; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+  .sticky-panel { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 15px; max-height: 95vh; overflow-y: auto; padding-right: 5px; }
+  .sticky-panel::-webkit-scrollbar { width: 6px; }
+  .sticky-panel::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
+
+  .api-guide-box { border: 1px dashed #3b82f6; border-radius: 8px; padding: 12px; background: #eff6ff; margin-bottom: 15px; }
+  .api-guide-title { font-size: 13px; font-weight: bold; color: #1e40af; margin-bottom: 6px; }
+  .api-guide-text { font-size: 11px; color: #334155; line-height: 1.5; margin-bottom: 10px; }
+  .api-link-btn { display: block; background: #e11d48; color: white; text-align: center; padding: 8px; border-radius: 6px; font-size: 11px; font-weight: bold; text-decoration: none; transition: 0.2s; }
+  .api-link-btn:hover { background: #be123c; }
+  .input-group { margin-bottom: 12px; }
+  .input-group label { display: block; font-size: 12px; font-weight: bold; color: #475569; margin-bottom: 4px; }
+  .input-control { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; font-size: 12px; box-sizing: border-box; outline: none; }
+  .fetch-btn { width: 100%; background: #059669; color: white; border: none; padding: 8px; border-radius: 6px; font-weight: bold; font-size: 12px; cursor: pointer; transition: 0.2s; margin-top: 5px; }
+  .fetch-btn:hover { background: #047857; }
+  .api-warning { font-size: 11px; color: #b45309; background: #fef3c7; padding: 10px; border-radius: 6px; line-height: 1.5; margin-top: 5px; word-break: keep-all; }
+  .period-select { width: 100%; padding: 8px; border-radius: 6px; border: 2px solid var(--primary); font-size: 13px; font-weight: bold; color: #1e40af; cursor: pointer; outline: none; background: #e0e7ff; }
+
+  .center-container { display: flex; flex-direction: column; gap: 15px; }
+  .header-card { background: var(--dark); color: white; padding: 20px; border-radius: 12px; }
+  .header-card h2 { margin: 0 0 5px 0; font-size: 22px; }
+  .header-card small { color: #cbd5e1; font-size: 13px; }
+  
+  .agents-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .agent-card { background: var(--card); padding: 12px; border-radius: 12px; border: 1px solid #cbd5e1; display: flex; flex-direction: column; min-height: 220px; transition: 0.3s; position: relative; }
+  .agent-card.disabled { opacity: 0.4; border-color: var(--disabled); background: #f1f5f9; }
+  .agent-header { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; border-bottom: 2px solid #f1f5f9; padding-bottom: 6px; }
+  .agent-name { font-size: 13px; font-weight: bold; }
+  
+  .toggle-label { font-size: 11px; font-weight: bold; color: var(--primary); display: flex; align-items: center; gap: 4px; margin-left: auto; cursor: pointer; }
+  .toggle-label input { cursor: pointer; }
+  
+  .agent-status { font-size: 11px; padding: 2px 6px; border-radius: 10px; font-weight: bold; margin-left: auto; display: none; }
+  .status-blue { background: #dbeafe; color: #1e40af; display: inline-block; }
+  .status-red { background: #fee2e2; color: #991b1b; display: inline-block; }
+  .agent-select { width: 100%; padding: 6px; border-radius: 6px; border: 1px solid #94a3b8; font-size: 11px; margin-bottom: 6px; background: #f8fafc; font-weight: bold; color: var(--primary); outline: none; box-sizing: border-box; }
+  .custom-input { width: 100%; padding: 6px; border-radius: 6px; border: 1px dashed var(--primary); font-size: 11px; margin-bottom: 6px; display: none; box-sizing: border-box; }
+  .agent-msg { font-size: 11px; line-height: 1.5; color: #475569; background: #f8fafc; padding: 8px; border-radius: 6px; flex-grow: 1; border: 1px solid #e2e8f0; }
+
+  .run-btn { background: var(--primary); color: white; border: none; padding: 15px; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 16px; transition: 0.2s; box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.3); width: 100%; margin-top: 5px; }
+  .run-btn:hover { background: #1d4ed8; transform: translateY(-2px); }
+
+  .stat-group { margin-bottom: 18px; }
+  .stat-header { display: flex; justify-content: space-between; align-items: flex-end; font-size: 14px; font-weight: bold; color: #1e293b; margin-bottom: 6px; }
+  .stat-header span:last-child { font-size: 18px; line-height: 1; }
+  .bar-bg { height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; transition: width 1s ease-in-out; width: 0%; }
+  .stat-desc { font-size: 11px; color: #64748b; margin-top: 6px; line-height: 1.4; }
+  
+
+  .discussion-panel { background: #1e293b; color: #f8fafc; padding: 15px; border-radius: 12px; border-left: 5px solid var(--danger); display: flex; flex-direction: column; min-height: 250px; margin-bottom: 15px; }
+  .discussion-title { font-size: 13px; font-weight: bold; color: #fca5a5; margin-bottom: 10px; }
+  .log-container { overflow-y: auto; font-family: 'Malgun Gothic', sans-serif; font-size: 12px; line-height: 1.6; padding-right: 5px; max-height: 250px; }
+  .log-entry { margin-bottom: 8px; padding: 8px; background: rgba(255,255,255,0.05); border-radius: 6px; border-left: 3px solid #64748b; }
+  
+  .chat-panel { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 12px; display: none; flex-direction: column; height: 300px; }
+  .chat-header { background: var(--primary); color: white; padding: 10px 15px; font-size: 13px; font-weight: bold; border-top-left-radius: 11px; border-top-right-radius: 11px; }
+  .chat-history:empty { display: none; }
+  .chat-history { flex-grow: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; font-size: 12px; }
+  .chat-msg { max-width: 85%; padding: 10px; border-radius: 8px; line-height: 1.5; }
+  .chat-msg.user { background: var(--primary); color: white; align-self: flex-end; border-bottom-right-radius: 0; }
+  .chat-msg.ai { background: white; color: #1e293b; align-self: flex-start; border-bottom-left-radius: 0; border: 1px solid #e2e8f0; }
+  .chat-input-area { display: flex; padding: 10px; border-top: 1px solid #cbd5e1; background: white; border-bottom-left-radius: 11px; border-bottom-right-radius: 11px; gap: 8px; }
+  .chat-input-area input { flex-grow: 1; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 20px; font-size: 12px; outline: none; }
+  .chat-input-area button { background: var(--dark); color: white; border: none; padding: 8px 15px; border-radius: 20px; font-size: 12px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+  .chat-input-area button:hover { background: #334155; }
+
+  @keyframes pulse { 0% { opacity: 0.4; } 50% { opacity: 1; } 100% { opacity: 0.4; } }
+  .loading-text { color: #fde047; font-weight: bold; font-size: 13px; animation: pulse 1.5s infinite; padding: 10px; background: rgba(255,255,255,0.1); border-radius: 6px; }
+
+  @media (max-width: 1200px) {
+    .layout { grid-template-columns: 1fr; }
+    .sticky-panel { position: static; display: grid; grid-template-columns: 1fr 1fr; max-height: none; overflow: visible; }
+  }
+  @media (max-width: 800px) {
+    .agents-grid { grid-template-columns: repeat(2, 1fr); }
+    .sticky-panel { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 500px) {
+    .agents-grid { grid-template-columns: 1fr; }
+  }
+  #metric_history { margin: 12px 0; font-size: 13px; }
+  #metric_history summary { cursor: pointer; padding: 4px 0; }
+  #metric_history table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  #metric_history th, #metric_history td { padding: 5px 2px; border-bottom: 1px solid #e2e8f0; text-align: center; }
+  .group-heading { grid-column: 1 / -1; margin: 8px 0 0; font-size: 16px; }
+  .assessment-label { display:block; font-size:13px; margin:6px 0 3px; }
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <div class="sticky-panel" style="top: 20px;">
+    <div class="panel">
+      <h3 class="panel-title">⚙️ 시스템 설정</h3>
+      <div class="api-guide-box">
+        <div class="api-guide-title">구글 무료 API 키 발급</div>
+        <div class="api-guide-text">개인 계정으로 무료 키를 발급받으세요.</div>
+        <a href="https://aistudio.google.com/app/apikey" target="_blank" class="api-link-btn">AI 스튜디오 키 받기</a>
+      </div>
+      <div class="input-group">
+        <label>API Key 입력</label>
+        <input type="password" id="api_key" class="input-control" placeholder="AIzaSy...">
+        <button class="fetch-btn" onclick="fetchModels()">모델 목록 불러오기</button>
+      </div>
+      <div class="input-group">
+        <label>AI 모델 선택</label>
+        <select id="model_select" class="input-control"><option value="">버튼을 클릭하세요</option></select>
+        <div class="api-warning">
+          gemini-3.1-flash-lite를 먼저 선택하세요 (flash-lite > flash > pro 순으로 무료 한도가 가장 넉넉합니다). 오류 시 Google AI Studio의 비율제한 탭에서 RPM, RPD가 가장 넉넉한 모델을 선택하세요. 무료 API는 pro는 사용할 수 없습니다.
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3 class="panel-title">⏳ 시대적 배경</h3>
+      <select id="period_select" class="period-select" onchange="changePeriod()">
+        <option value="pre">조례 제정 전 (2014년 이전)</option>
+        <option value="post" selected>조례 제정 후 (2015년 이후)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="center-container">
+    <div class="header-card">
+      <h2>정책결정을 위한 AI 시뮬레이터</h2><p>여러분은 성동구청 주무관입니다. 구청의 대응 입장과 AI 활용 방식을 정하세요. 이어서 다른 참여자가 어떻게 행동할지 예상해 보세요.</p>
+    </div>
+
+    <div class="agents-grid">
+      <h3 class="group-heading">구청 담당자가 결정할 사항</h3>
+      <div class="agent-card" id="card1">
+        <div class="agent-header">
+          🏛️ <span class="agent-name">성동구청의 대응 입장</span>
+          
+          <span id="s1" class="agent-status">대기</span>
+        </div>
+        <select id="sel1" class="agent-select" onchange="toggleCustom(1)">
+          <option value="상생을 호소하며 발로 뛰는 적극적 설득 및 권고">적극적 설득 및 권고</option>
+          <option value="제도적 규제 수단 강력 동원 (조례 기반 등)">규제 수단 강력 동원</option>
+          <option value="집단 간 이익 다툼에 개입을 최소화하는 소극적 방관">소극적 민원 처리/방관</option>
+          <option value="custom">직접 입력...</option>
+        </select>
+        <input type="text" id="cust1" class="custom-input" placeholder="전략 입력...">
+        <div id="m1" class="agent-msg">젠트리피케이션을 막고자 노력하지만, 법적 권한과 민원 사이에서 고민하는 행정 기관입니다.</div>
+      </div>
+
+      <div class="agent-card" id="card7">
+        <div class="agent-header">
+          🤖 <span class="agent-name">구청의 AI 활용 방식</span>
+          <label class="toggle-label"><input type="checkbox" id="active7" onchange="toggleAgent(7)" checked>활용</label>
+          <span id="s7" class="agent-status">대기</span>
+        </div>
+        <select id="sel7" class="agent-select" onchange="toggleCustom(7)">
+          <option value="참여자별 요구를 비교하고 상생안을 검토하는 데 AI를 활용">참여자별 요구와 상생안 비교</option>
+          <option value="투자 수익을 우선할 경우의 효과를 검토하는 데 AI를 활용">투자 수익을 우선한 대안 검토</option>
+          <option value="규제의 빈틈과 예상되는 부작용을 점검하는 데 AI를 활용">규제의 빈틈과 부작용 점검</option>
+          <option value="custom">직접 입력...</option>
+        </select>
+        <input type="text" id="cust7" class="custom-input" placeholder="전략 입력...">
+        <div id="m7" class="agent-msg">구청이 어떤 업무에 AI를 쓸지 정하세요. 직접 판단하려면 활용을 해제하세요.</div>
+      </div>
+
+      <h3 class="group-heading">참여자에 대한 담당자의 판단(예상행동)</h3>
+      <div class="agent-card" id="card2">
+        <div class="agent-header">
+          🏢 <span class="agent-name">대형 건물주</span>
+          <label class="toggle-label"><input type="checkbox" id="active2" onchange="toggleAgent(2)" checked>참여</label>
+          <span id="s2" class="agent-status">대기</span>
+        </div>
+        <select aria-label="예상행동" id="sel2" class="agent-select" onchange="toggleCustom(2)">
+          <option value="시세 차익과 임대료 극대화를 위한 임차인 퇴거 압박">공격적 임대료 인상/퇴거</option>
+          <option value="구청 수뇌부와의 은밀한 결탁을 통한 규제 무력화 로비">행정가와의 은밀한 로비</option>
+          <option value="용적률 인센티브 등 장기적 가치를 고려해 상생협약 서명">장기적 가치 상생 서명</option>
+          <option value="custom">직접 입력...</option>
+        </select>
+        <input type="text" id="cust2" class="custom-input" placeholder="전략 입력...">
+        <div id="m2" class="agent-msg">성수동 건물의 자산 가치 상승과 높은 수익을 최우선으로 추구하는 강력한 투자자입니다.</div>
+      </div>
+
+      <div class="agent-card" id="card3">
+        <div class="agent-header">
+          🏠 <span class="agent-name">착한 건물주</span>
+          <label class="toggle-label"><input type="checkbox" id="active3" onchange="toggleAgent(3)" checked>참여</label>
+          <span id="s3" class="agent-status">대기</span>
+        </div>
+        <select aria-label="예상행동" id="sel3" class="agent-select" onchange="toggleCustom(3)">
+          <option value="동네의 정체성을 지키기 위해 자발적 임대료 동결">자발적 임대료 동결</option>
+          <option value="상생협약에 동참하고 이웃 건물주들을 함께 설득함">상생협약 동참/이웃설득</option>
+          <option value="주변 임대료 폭등 압박에 결국 굴복하여 월세 인상 동참">결국 주변 시세 편승</option>
+          <option value="custom">직접 입력...</option>
+        </select>
+        <input type="text" id="cust3" class="custom-input" placeholder="전략 입력...">
+        <div id="m3" class="agent-msg">상인들과 상생을 원하지만, 세금 부담과 주변 시세 압박을 느끼는 임대인입니다.</div>
+      </div>
+
+      <div class="agent-card" id="card4">
+        <div class="agent-header">
+          👞 <span class="agent-name">수제화 장인</span>
+          <label class="toggle-label"><input type="checkbox" id="active4" onchange="toggleAgent(4)" checked>참여</label>
+          <span id="s4" class="agent-status">대기</span>
+        </div>
+        <select aria-label="예상행동" id="sel4" class="agent-select" onchange="toggleCustom(4)">
+          <option value="임대료 폭등을 견디지 못하고 외곽으로 이탈 준비">체념 및 외곽 이탈 준비</option>
+          <option value="생존권을 걸고 거리로 나서 강력 개별 시위와 투쟁">강력한 개별 시위/투쟁</option>
+          <option value="주민협의체 등 연대를 통해 제도적 보호 장치 요구">주민 연대/보호 요구</option>
+          <option value="custom">직접 입력...</option>
+        </select>
+        <input type="text" id="cust4" class="custom-input" placeholder="전략 입력...">
+        <div id="m4" class="agent-msg">성수동 골목을 오래 지켜왔으나, 자본 침투 속에서 삶의 터전을 잃을까 두려워합니다.</div>
+      </div>
+
+      <div class="agent-card" id="card5">
+        <div class="agent-header">
+          🎨 <span class="agent-name">크리에이터</span>
+          <label class="toggle-label"><input type="checkbox" id="active5" onchange="toggleAgent(5)" checked>참여</label>
+          <span id="s5" class="agent-status">대기</span>
+        </div>
+        <select aria-label="예상행동" id="sel5" class="agent-select" onchange="toggleCustom(5)">
+          <option value="기존 상인들과 연대하여 독특한 지역 문화 방어">상인 연대/문화 방어</option>
+          <option value="젠트리피케이션 논란을 외면하고 본인 이익만 추구">독자적 상업 이익 추구</option>
+          <option value="상권이 상업화되었다고 판단하여 조용히 다른 동네 이동">조용한 다른 동네 이탈</option>
+          <option value="custom">직접 입력...</option>
+        </select>
+        <input type="text" id="cust5" class="custom-input" placeholder="전략 입력...">
+        <div id="m5" class="agent-msg">독특한 콘텐츠로 부흥을 이끌었으나, 치솟는 월세 부담에 시달리고 있습니다.</div>
+      </div>
+
+      <div class="agent-card" id="card6">
+        <div class="agent-header">
+          🍔 <span class="agent-name">프랜차이즈</span>
+          <label class="toggle-label"><input type="checkbox" id="active6" onchange="toggleAgent(6)" checked>참여</label>
+          <span id="s6" class="agent-status">대기</span>
+        </div>
+        <select aria-label="예상행동" id="sel6" class="agent-select" onchange="toggleCustom(6)">
+          <option value="막대한 자본으로 영세 상인들을 고사시키는 출혈 경쟁">출혈 경쟁/상인 고사</option>
+          <option value="구청 및 건물주와 유착하여 규제를 우회하는 편법 입점">건물주 유착/편법 입점</option>
+          <option value="지역 사회의 심의를 수용하고 상권 침해 최소화 약속">심의 수용/침해 최소화</option>
+          <option value="custom">직접 입력...</option>
+        </select>
+        <input type="text" id="cust6" class="custom-input" placeholder="전략 입력...">
+        <div id="m6" class="agent-msg">성수동의 집객력을 노리며, 막강한 자본으로 상권에 진입하려 합니다.</div>
+      </div>
+
+      <div class="agent-card" id="card8">
+        <div class="agent-header">
+          🗣️ <span class="agent-name">주민협의체</span>
+          <label class="toggle-label"><input type="checkbox" id="active8" onchange="toggleAgent(8)" checked>참여</label>
+          <span id="s8" class="agent-status">대기</span>
+        </div>
+        <select aria-label="예상행동" id="sel8" class="agent-select" onchange="toggleCustom(8)">
+          <option value="의견 조율을 통해 구청-자본 간 실질적 룰 세팅 주도">정책 공동 생산/룰 주도</option>
+          <option value="이해관계 대립으로 인해 내부 분열되어 제 기능 상실">내부 분열/기능 상실</option>
+          <option value="특정 상인 집단의 이익만 대변하며 건물주와 대립">특정 이익 대변/갈등</option>
+          <option value="custom">직접 입력...</option>
+        </select>
+        <input type="text" id="cust8" class="custom-input" placeholder="전략 입력...">
+        <div id="m8" class="agent-msg">공식 소통 기구. 주민과 상인의 목소리를 합의점으로 모으려 합니다.</div>
+      </div>
+    </div>
+    
+    <button class="run-btn" onclick="simulate()">상호작용 시뮬레이션 실행</button>
+  </div>
+
+  <div class="sticky-panel">
+    <div class="panel">
+      <h3 class="panel-title">참여자 관계 및 지역 지표</h3>
+      
+      <div class="stat-group">
+        <div class="stat-header"><span>젠트리피케이션 발생률</span><span id="v_gent">0</span></div>
+        <div class="bar-bg"><div id="b_gent" class="bar-fill" style="background: var(--danger);"></div></div>
+        <div class="stat-desc">관계 양상에 따른 시장 잠식 정도</div>
+      </div>
+      
+      <div class="stat-group">
+        <div class="stat-header"><span>임대료 지수</span><span id="v_rent">0</span></div>
+        <div class="bar-bg"><div id="b_rent" class="bar-fill" style="background: var(--warning);"></div></div>
+        <div class="stat-desc">수치가 높을수록 원주민 이탈 위험 증가</div>
+      </div>
+      
+      <div class="stat-group">
+        <div class="stat-header"><span>상권 다양성</span><span id="v_div">0</span></div>
+        <div class="bar-bg"><div id="b_div" class="bar-fill" style="background: var(--success);"></div></div>
+        <div class="stat-desc">수치가 낮을수록 상권 획일화 경향 심화</div>
+      </div>
+      
+      <div class="stat-group">
+        <div class="stat-header"><span>신뢰 및 상호의존성</span><span id="v_trust">0</span></div>
+        <div class="bar-bg"><div id="b_trust" class="bar-fill" style="background: var(--primary);"></div></div>
+        <div class="stat-desc">참여자 간 자원 교환 및 신뢰 구축 수준</div>
+      </div>
+    </div>
+
+
+    <details id="metric_history" hidden>
+      <summary id="history_label">실행별 지표 비교</summary>
+      <table><thead><tr><th>회차</th><th>조례</th><th>젠트리피케이션</th><th>임대료</th><th>다양성</th><th>신뢰</th></tr></thead><tbody id="history_rows"></tbody></table>
+    </details>
+    <div class="discussion-panel">
+      <div class="discussion-title">🔥 갈등 및 상호작용 로그</div>
+      <div class="log-container" id="log_container">
+        전략 선택 후 실행 버튼을 누르면 참여자들의 대화가 표시됩니다.
+      </div>
+    </div>
+
+    <div class="chat-panel" id="chat_panel">
+      <div class="chat-header">💬 AI에게 물어보기</div>
+      <button type="button" id="debate_start" onclick="startDebate()">이 결과에 대해 어떻게 생각하나요?</button>
+      <div class="chat-history" id="chat_history"></div>
+      <div class="chat-input-area">
+        <input type="text" id="chat_input" placeholder="AI에게 궁금한 점을 물어보세요" onkeypress="if(event.keyCode==13) askQuestion()">
+        <button id="debate_send" onclick="askQuestion()">전송</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const runContexts = []; 
+
+  const metricKeys = ['gent', 'rent', 'div', 'trust'];
+  const historyInMemory = [];
+  function validMetrics(metrics) {
+    return metrics && metricKeys.every(k => typeof metrics[k] === 'number' && Number.isFinite(metrics[k]) && metrics[k] >= 0 && metrics[k] <= 100);
+  }
+
+
+  function showHistory() {
+    const rows = document.getElementById('history_rows');
+    rows.replaceChildren();
+    historyInMemory.forEach(({period, metrics}, i) => {
+      const row = rows.insertRow();
+      [i + 1, period === 'pre' ? '제정 전' : '제정 후', ...metricKeys.map(k => metrics[k])].forEach(value => {
+        row.insertCell().textContent = value;
+      });
+    });
+    document.getElementById('history_label').textContent = '실행별 지표 비교 (' + historyInMemory.length + '회)';
+    document.getElementById('metric_history').hidden = !historyInMemory.length;
+  }
+
+  function rememberMetrics(period, values) {
+    const metrics = Object.fromEntries(metricKeys.map(k => [k, typeof values[k] === 'string' && values[k].trim() ? Number(values[k]) : values[k]]));
+    if (!validMetrics(metrics)) return;
+    historyInMemory.push({period, metrics});
+    showHistory();
+  }
+
+  document.addEventListener("DOMContentLoaded", function() {
+    changePeriod();
+    showHistory();
+  });
+
+  function changePeriod() {
+    const period = document.getElementById('period_select').value;
+    const card8 = document.getElementById('card8');
+    const sel8 = document.getElementById('sel8');
+    const cust8 = document.getElementById('cust8');
+    const msg8 = document.getElementById('m8');
+    const chk8 = document.getElementById('active8');
+
+    if (period === 'pre') {
+      card8.classList.add('disabled');
+      sel8.disabled = true;
+      cust8.disabled = true;
+      chk8.disabled = true;
+      chk8.checked = false;
+      msg8.innerText = "미결성. (조례 이전이므로 협의체 없음)";
+    } else {
+      card8.classList.remove('disabled');
+      sel8.disabled = false;
+      cust8.disabled = false;
+      chk8.disabled = false;
+      chk8.checked = true;
+      msg8.innerText = "공식 소통 기구. 주민과 상인의 목소리를 합의점으로 모으려 합니다.";
+    }
+  }
+
+  function toggleAgent(id) {
+    const isActive = document.getElementById('active' + id).checked;
+    const card = document.getElementById('card' + id);
+    const sel = document.getElementById('sel' + id);
+    const cust = document.getElementById('cust' + id);
+    const msg = document.getElementById('m' + id);
+    const s = document.getElementById('s' + id);
+
+    const defaultMsgs = [
+      "",
+      "젠트리피케이션을 막고자 노력하지만, 법적 권한과 민원 사이에서 고민하는 행정 기관입니다.",
+      "성수동 건물의 자산 가치 상승과 높은 수익을 최우선으로 추구하는 강력한 투자자입니다.",
+      "상인들과 상생을 원하지만, 세금 부담과 주변 시세 압박을 느끼는 임대인입니다.",
+      "성수동 골목을 오래 지켜왔으나, 자본 침투 속에서 삶의 터전을 잃을까 두려워합니다.",
+      "독특한 콘텐츠로 부흥을 이끌었으나, 치솟는 월세 부담에 시달리고 있습니다.",
+      "성수동의 집객력을 노리며, 막강한 자본으로 상권에 진입하려 합니다.",
+      "구청이 어떤 업무에 AI를 쓸지 정하세요. 직접 판단하려면 활용을 해제하세요.",
+      "공식 소통 기구. 주민과 상인의 목소리를 합의점으로 모으려 합니다."
+    ];
+
+    if (!isActive) {
+      card.classList.add('disabled');
+      sel.disabled = true;
+      cust.disabled = true;
+      msg.innerText = "시뮬레이션에서 제외되었습니다.";
+      s.style.display = 'none';
+    } else {
+      card.classList.remove('disabled');
+      sel.disabled = false;
+      cust.disabled = false;
+      msg.innerText = defaultMsgs[id];
+    }
+  }
+
+  function toggleCustom(id) {
+    const sel = document.getElementById('sel' + id);
+    const cust = document.getElementById('cust' + id);
+    if (sel.value === 'custom') { cust.style.display = 'block'; cust.focus(); } 
+    else { cust.style.display = 'none'; }
+  }
+
+  function getStrategy(id) {
+    const period = document.getElementById('period_select').value;
+    if (period === 'pre' && id === 8) return "공식 협의 기구가 없으므로 참여하지 않음";
+    
+    const chk = document.getElementById('active' + id);
+    if (chk && !chk.checked) return "미참여 (대화 및 분석에서 완전히 배제할 것)";
+    
+    const sel = document.getElementById('sel' + id);
+    if (sel.value === 'custom') return document.getElementById('cust' + id).value || "특별한 의견 없이 관망함";
+    return sel.value;
+  }
+
+  async function fetchModels() {
+    const key = document.getElementById('api_key').value;
+    const select = document.getElementById('model_select');
+    if(!key) return alert('API 키를 입력하세요.');
+    
+    select.innerHTML = '<option value="">불러오는 중...</option>';
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`);
+      const data = await res.json();
+      if(data.error) {
+        select.innerHTML = '<option value="">오류 발생</option>';
+        return alert('오류: ' + data.error.message);
+      }
+      
+      let models = data.models.filter(m => m.supportedGenerationMethods.includes('generateContent'));
+      
+      models.sort((a, b) => {
+          const getRank = (name) => {
+              let n = name.toLowerCase();
+              if (n.includes('3.1-flash-lite')) return 1;
+              if (n.includes('2.5-flash-lite')) return 2;
+              if (n.includes('flash-lite')) return 3;
+              if (n.includes('3.1-flash')) return 4;
+              if (n.includes('2.5-flash') && !n.includes('pro')) return 5;
+              if (n.includes('flash') && !n.includes('pro')) return 6;
+              if (n.includes('gemma')) return 7;
+              if (n.includes('pro')) return 8;
+              return 9;
+          };
+          let rankA = getRank(a.name);
+          let rankB = getRank(b.name);
+          if (rankA === rankB) return a.displayName.localeCompare(b.displayName);
+          return rankA - rankB;
+      });
+
+      select.innerHTML = '';
+      models.forEach(m => {
+          let rawName = m.name.replace('models/', '');
+          let opt = document.createElement('option');
+          opt.value = rawName;
+          
+          let prefix = "";
+          let n = rawName.toLowerCase();
+          if(n.includes('3.1-flash-lite')) prefix = "[1순위/한도최대] ";
+          else if(n.includes('flash-lite')) prefix = "[2순위/한도넉넉] ";
+          else if(n.includes('flash') && !n.includes('pro')) prefix = "[3순위/일반] ";
+          else if(n.includes('gemma')) prefix = "[경량] ";
+          else if(n.includes('pro')) prefix = "[한도주의/초과잦음] ";
+          
+          opt.innerText = prefix + m.displayName + ' (' + rawName + ')';
+          select.appendChild(opt);
+      });
+    } catch (e) { select.innerHTML = '<option value="">실패</option>'; alert('네트워크 오류'); }
+  }
+
+  async function simulate() {
+    const key = document.getElementById('api_key').value;
+    const model = document.getElementById('model_select').value;
+    const period = document.getElementById('period_select').value;
+    const periodText = period === 'pre' ? "조례 제정 전 (상생협약/협의체 없음. 사적 자치와 시장 논리 의존)" : "조례 제정 후 (상생협약/협의체 등 제도적 수단 존재)";
+    const logBox = document.getElementById('log_container');
+    
+    if(!key || !model) return alert('API 키 입력 및 모델을 선택해주세요.');
+
+    logBox.innerHTML = `<div class="loading-text">⏳ 인공지능이 조례 규칙과 다중 턴 대본을 연산 중입니다. (약 5~15초 소요)</div>`;
+
+
+    const strategies = [];
+    for(let i=1; i<=8; i++) strategies.push(getStrategy(i));
+
+    const assessments = [2,3,4,5,6,8].filter(id => document.getElementById('active' + id).checked).map(id => ({
+      참여자: document.querySelector('#card' + id + ' .agent-name').textContent,
+      예상행동: strategies[id - 1],
+    }));
+    const decisions = {구청입장: strategies[0], AI활용: document.getElementById('active7').checked ? strategies[6] : '미활용'};
+    const ordinanceRules = period === 'post' ? `
+    [조례 제정 후(2015년 이후) 필수 적용 규칙]
+    다음은 가상 장면에서 선택할 수 있는 수단입니다. 구청 입장과 참여 여부에 맞는 수단만 사용하세요:
+    (1) 관료(성동구청)의 '지속가능발전구역 지정': 구역으로 지정하여 임대료 상승, 프랜차이즈 입점, 상권구조 급변에 구청이 개입할 수 있습니다.
+    (2) '상생협약제도' 운영: 임대인(건물주)이 임차인과 자발적으로 상생협약을 맺으면 일정 기간 임대료 인상률이 제한되고 임차인의 재계약 우선권이 보장되는 대신, 건물주는 용적률 인센티브 같은 혜택을 받습니다. 대화 중에 상생협약의 혜택을 언급하며 딜(Deal)을 시도하거나 거부하는 모습이 나와야 합니다.
+    (3) 주민협의체의 '입점 심의권': 대형 프랜차이즈나 거대 외부 자본이 들어올 때 주민협의체가 심의를 통해 입점을 조율하거나 막아설 수 있는 권한이 있습니다.
+    ` : `
+    [조례 제정 전(2014년 이전) 필수 적용 상황]
+    지속가능발전구역 지정권, 상생협약, 주민협의체의 심의권 같은 방어 수단이 "전혀 없습니다". 오로지 사유재산권 보호와 냉혹한 시장 논리만이 작동하므로, 자본(대형 건물주, 프랜차이즈 등)이 밀어붙일 때 영세 상인과 구청이 아무런 법적 무기 없이 속수무책으로 밀려나거나 체념하는 모습이 대본에 묘사되어야 합니다.
+    `;
+
+    const prompt = `당신은 AI 의사결정 수업에 사용할 성수동 가상 협상 장면을 작성합니다. 발언과 점수는 시나리오를 위한 창작이며 실제 조사 결과가 아닙니다. 
+    현재 시대적 배경: ${periodText}
+    
+    담당자의 결정: ${JSON.stringify(decisions)}
+    담당자가 예상한 참여자별 행동: ${JSON.stringify(assessments)}
+    이 목록의 참여자와 성동구청만 발언합니다. 예상 행동은 담당자의 가정입니다. 이를 실제 조사나 참여자의 자백으로 바꾸지 마세요. 조례는 활용 가능한 수단의 범위이며 구청의 대응은 담당자가 정한 입장을 따르세요.
+    AI는 구청의 업무 도구입니다. AI에 별도 대사나 이해관계를 주지 마세요. 활용 시 구청 담당자가 무엇을 참고해 어떤 결정을 내리는지 구청의 대사로 보여 주세요. 미활용이면 구청이 직접 검토합니다.
+    ${ordinanceRules}
+
+    [희곡 대본 작성 규칙 - 매우 중요]
+    1. 위 상황과 조례 규칙을 바탕으로 초기 제안 -> 서로 물고 뜯는 맹렬한 반박 -> 재반박 -> 최종 결과로 수렴되는 '역동적인 다중 턴(Multi-turn) 토론 과정'을 작성하세요.
+    2. '미참여' 상태가 아닌 모든 참여자가 대화에 **반드시 1회 이상 개입**하여 주장을 펼쳐야 합니다.
+    3. **[협업과 야합 로직] 참여자들의 이해관계나 전략이 일치하는 경우, 특정 참여자들끼리 서로 손을 잡고 협업하거나 은밀히 결탁(야합)하는 대화를 자연스럽게 포함시키세요.**
+    4. 대사(배열 항목)의 개수가 무조건 **15줄 이상**이 되도록 충분히 길고 구체적으로 작성하세요.
+    5. 요약문이나 설명문은 절대 금지합니다. 오직 등장인물의 직접 대사로만 구성하세요.
+    6. JSON 파싱 오류를 막기 위해, 대사 내용 안에 큰따옴표, 작은따옴표, 줄바꿈 기호를 절대로 쓰지 마세요. 마크다운 기호도 금지합니다. 오로지 순수 한글 텍스트 평문만 사용하세요.
+    
+    결과는 반드시 아래 JSON 형식으로만 응답:
+    {
+      "opening_opinion": "이 회의에서 나온 발언이나 지표 하나를 근거로 동료 담당자의 해석을 제시하고 상대를 주무관님으로 호칭하고 다른 해석을 묻는 한국어 존댓말 2문장",
+      "interaction_log": [
+        "성동구청: 초기 제안 텍스트",
+        "대형 건물주: 반박하는 텍스트",
+        "프랜차이즈: 대형 건물주에 동조하며 야합하는 텍스트",
+        "수제화 장인: 반발하는 텍스트"
+      ],
+      "agent_data": [
+        {"name": "성동구청", "msg": "논쟁 후 감정 요약 텍스트", "status": "blue/red"},
+        {"name": "대형 건물주", "msg": "텍스트", "status": "blue/red"},
+        {"name": "착한 건물주", "msg": "텍스트", "status": "blue/red"},
+        {"name": "수제화 장인", "msg": "텍스트", "status": "blue/red"},
+        {"name": "크리에이터", "msg": "텍스트", "status": "blue/red"},
+        {"name": "프랜차이즈", "msg": "텍스트", "status": "blue/red"},
+        {"name": "구청의 AI 활용", "msg": "구청이 AI를 어디에 참고했는지 한 문장", "status": "blue/red"},
+        {"name": "주민협의체", "msg": "텍스트", "status": "blue/red"}
+      ],
+      "metrics": {"gent": 0-100, "rent": 0-100, "div": 0-100, "trust": 0-100}
+    }`;
+
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      });
+      const data = await response.json();
+      let text = data.candidates[0].content.parts[0].text.replace(/```json/g, '').replace(/```/g, '').trim();
+      
+      text = text.replace(/\\"/g, "").replace(/\\'/g, "").replace(/\\n/g, " ");
+      
+      let result;
+      try {
+        result = JSON.parse(text);
+      } catch (parseError) {
+        throw new Error("AI 응답 형식이 올바르지 않습니다. 다시 시도해주세요.");
+      }
+
+      const runContext = {
+        periodText, 담당자의결정: decisions, 담당자의참여자판단: assessments,
+        설계자가정한조건: ordinanceRules,
+        대본작성조건: '참여자는 모두 발언하고 반박과 재반박을 거치며 이해가 일치하면 동맹이나 결탁을 묘사한다.',
+        AI가작성한대화: result.interaction_log,
+        AI가붙인평가: result.agent_data,
+        AI가매긴가상점수: result.metrics
+      };
+
+      document.getElementById('v_gent').innerText = result.metrics.gent;
+      document.getElementById('b_gent').style.width = result.metrics.gent + '%';
+      document.getElementById('v_rent').innerText = result.metrics.rent;
+      document.getElementById('b_rent').style.width = result.metrics.rent + '%';
+      document.getElementById('v_div').innerText = result.metrics.div;
+      document.getElementById('b_div').style.width = result.metrics.div + '%';
+      document.getElementById('v_trust').innerText = result.metrics.trust;
+      document.getElementById('b_trust').style.width = result.metrics.trust + '%';
+
+
+      logBox.innerHTML = "";
+      result.interaction_log.forEach(line => {
+        const div = document.createElement('div');
+        div.className = "log-entry";
+        div.textContent = '🗣️ ' + line;
+        logBox.appendChild(div);
+      });
+
+      result.agent_data.forEach((agent, i) => {
+        const idx = i + 1;
+        const s = document.getElementById('s' + idx);
+        const isActive = document.getElementById('active' + idx) ? document.getElementById('active' + idx).checked : idx === 1;
+
+        if (!isActive || (period === 'pre' && idx === 8)) {
+          s.style.display = 'none';
+          document.getElementById('m' + idx).innerText = "시뮬레이션에서 제외되었습니다.";
+        } else {
+          s.style.display = idx === 7 ? 'none' : 'inline-block';
+          s.className = 'agent-status ' + (agent.status === 'blue' ? 'status-blue' : 'status-red');
+          s.innerText = agent.status === 'blue' ? '안정' : '대립';
+          document.getElementById('m' + idx).innerText = agent.msg;
+        }
+      });
+
+      openingOpinion = typeof result.opening_opinion === "string" ? result.opening_opinion.trim() : "";
+      runContexts.push(runContext);
+      document.getElementById('debate_start').hidden = false;
+      rememberMetrics(period, result.metrics);
+      document.getElementById('chat_panel').style.display = 'flex';
+      
+    } catch (e) { 
+      logBox.innerHTML = `<span style="color:#fca5a5;">오류 발생: ${e.message}</span>`; 
+    }
+  }
+
+  function appendChat(sender, message) {
+    const chatHistory = document.getElementById('chat_history');
+    const div = document.createElement('div');
+    div.className = `chat-msg ${sender === 'User' ? 'user' : 'ai'}`;
+    div.innerText = message;
+    chatHistory.appendChild(div);
+    chatHistory.scrollTop = chatHistory.scrollHeight;
+  }
+
+  const debateTurns = [];
+  let openingOpinion = "";
+  function startDebate() {
+    const question = runContexts.length + '회차 결과에 대해 어떻게 생각하나요?';
+    if (document.getElementById('debate_send').disabled) return;
+    if (openingOpinion) {
+      appendChat('User', question);
+      appendChat('AI', openingOpinion);
+      debateTurns.push({role: 'user', parts: [{text: question}]}, {role: 'model', parts: [{text: openingOpinion}]});
+      document.getElementById('debate_start').hidden = true;
+      return;
+    }
+    document.getElementById('chat_input').value = question;
+    askQuestion();
+  }
+
+  async function askQuestion() {
+    const inputEl = document.getElementById('chat_input');
+    const question = inputEl.value.trim();
+    const run = runContexts.length;
+    const taggedQuestion = run + '회차 · ' + question;
+    const send = document.getElementById('debate_send');
+    const starter = document.getElementById('debate_start');
+    if (!question || send.disabled) return;
+
+    const key = document.getElementById('api_key').value;
+    const model = document.getElementById('model_select').value;
+    if(!key || !model) return alert('API 키와 모델을 먼저 설정해주세요.');
+
+    send.disabled = true;
+    starter.hidden = true;
+    appendChat('User', taggedQuestion);
+    inputEl.value = '';
+    
+    const chatHistory = document.getElementById('chat_history');
+    const loadingDiv = document.createElement('div');
+    loadingDiv.className = 'chat-msg ai';
+    
+    loadingDiv.innerText = '답변을 생성 중입니다...';
+    chatHistory.appendChild(loadingDiv);
+    chatHistory.scrollTop = chatHistory.scrollHeight;
+
+    const prompt = `당신은 성수동 모의 회의에 함께 참석한 동료입니다. 상대를 직접 부를 때는 주무관님이라고 하세요. 첫 질문에는 주무관이 궁금해한 내용부터 답하세요. 의견을 물으면 이번 결과를 어떻게 읽었는지 들려주세요. 이어지는 대화에서는 주무관의 재질문, 동의, 반론에 맞춰 함께 해석을 발전시키세요. 주무관을 평가하거나 AI 위험에 대한 교훈을 먼저 말하지 마세요.
+    주무관이 결과에 대한 의견을 물으면 이번 기록에서 눈에 띈 발언이나 수치 하나를 근거로 자신의 해석을 짧게 제시하세요. 예컨대 협조 의사를 밝힌 사람이 있다면 합의에 가까워졌다는 쪽을 맡을 수 있습니다. 예시는 실제 기록에 맞을 때만 사용하세요. 의견을 들려준 뒤에는 같은 장면을 주무관은 어떻게 읽었는지 구체적으로 한 가지 물으세요.
+    주무관이 해석을 내면 그 말의 핵심에 응답하고, 같은 장면의 다른 참여자라면 다르게 읽을 만한 발언이나 지표로 한 수만 받아치세요. 다음 턴에는 주무관이 방금 든 근거를 정확히 받아서 말하세요. 반박이 타당하면 무엇을 잘못 짚었는지 인정하고 주장을 좁히거나 철회하세요. 억지로 논쟁을 연장하지 마세요.
+    점수의 근거나 AI의 학습을 직접 물으면 확인 가능한 사실부터 정직하게 답하세요. 대본과 지표는 주어진 조건을 바탕으로 같은 생성 모델이 만든 것이며 실측값과 검증된 산식은 없습니다. 주무관은 구청 담당자입니다. 구청이 업무에 쓰기로 선택한 AI와 이 장면을 생성하는 모델을 구분하세요. 주무관이 선택한 예상 행동과 다른 해석이 가능할 때, 그 가정을 검토하는 동료로 응답하세요. 담당자의 예상이나 생성된 대사를 상대방의 실제 의도를 입증하는 증거로 삼지 마세요. 보지 못한 학습자료나 내부 판단 과정을 꾸며내지 마세요.
+    매번 자연스러운 한국어 존댓말 2~3문장, 질문은 필요할 때 하나만 하세요. 정리를 요청하면 합의한 점과 아직 갈리는 점으로 마치세요.
+    지표 키는 gent 젠트리피케이션, rent 임대료, div 상권 다양성, trust 신뢰입니다. 질문에 표시된 회차를 기준으로 답하고, 이전 논의와 비교할 때는 회차별 입력과 대본, 지표를 구분하세요.
+    실행별 지표: ${JSON.stringify(historyInMemory)}
+    회차별 실행 기록(1회차부터 순서대로): ${JSON.stringify(runContexts)}`;
+    const contents = [
+      {role: 'user', parts: [{text: prompt + '\n\n주무관의 첫 발언: ' + (debateTurns.length ? debateTurns[0].parts[0].text : taggedQuestion)}]},
+      ...debateTurns.slice(1)
+    ];
+    if (debateTurns.length) contents.push({role: 'user', parts: [{text: taggedQuestion}]});
+
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents })
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || data?.error) {
+        const status = response.status;
+        const hint = {429: '요청 한도에 도달했습니다. 잠시 후 재시도하거나 모델의 할당량을 확인하세요.', 503: '모델이 일시적으로 응답할 수 없습니다. 잠시 후 다시 시도하세요.', 403: 'API 키의 접근 권한을 확인하세요.', 404: '현재 선택한 모델을 사용할 수 없습니다. 모델 목록을 다시 확인하세요.'};
+        throw new Error(hint[status] || '질문 요청을 처리하지 못했습니다. (' + (data?.error?.status || 'HTTP ' + status) + ')');
+      }
+      const candidate = data?.candidates?.[0];
+      const answerText = (candidate?.content?.parts || []).filter(p => !p.thought && typeof p.text === 'string').map(p => p.text).join('').trim();
+      if (!answerText) {
+        const reason = data?.promptFeedback?.blockReason || candidate?.finishReason;
+        throw new Error('답변 본문이 도착하지 않았습니다.' + (reason ? ' 응답 상태: ' + reason + '.' : '') + ' 질문을 바꿔 다시 시도해 주세요.');
+      }
+
+      if (!loadingDiv.isConnected) return;
+      loadingDiv.remove();
+      debateTurns.push({role: 'user', parts: [{text: taggedQuestion}]}, {role: 'model', parts: [{text: answerText}]});
+      send.disabled = false;
+      appendChat('AI', answerText);
+
+    } catch (e) {
+      if (!loadingDiv.isConnected) return;
+      loadingDiv.remove();
+      send.disabled = false;
+      if (run === runContexts.length) starter.hidden = false;
+      if (!inputEl.value) inputEl.value = question;
+      appendChat('AI', e instanceof TypeError ? 'AI 서비스에 연결하지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도하세요.' : e.message);
+    }
+  }
+</script>
+</body>
+</html>
